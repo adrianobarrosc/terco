@@ -59,9 +59,21 @@ header .sub{font:500 12.5px/1.35 Inter,system-ui,sans-serif;opacity:.92;margin-t
 }
 .chip i{width:10px;height:10px;border-radius:50%;background:var(--cor)}
 .btn-instalar{
-  flex:none;cursor:pointer;border:0;border-radius:999px;padding:7px 11px;
-  font:600 12px/1 Inter,system-ui,sans-serif;background:#fff;color:var(--cor)
+  flex:none;cursor:pointer;border:0;border-radius:999px;padding:7px 11px 7px 9px;
+  display:inline-flex;align-items:center;gap:5px;
+  font:600 12px/1 Inter,system-ui,sans-serif;background:rgba(255,255,255,.18);color:#fff;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.45)
 }
+.btn-instalar svg{width:15px;height:15px}
+.aviso{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,.45);padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.aviso .caixa{background:var(--card);color:var(--ink);border-radius:20px;max-width:440px;width:100%;
+  padding:20px 20px 16px;box-shadow:var(--sombra);font:15px/1.55 Inter,system-ui,sans-serif;animation:entra .25s ease}
+.aviso h3{margin:0 0 8px;font:600 22px/1.2 "Cormorant Garamond",Georgia,serif;color:color-mix(in srgb,var(--cor) 60%,var(--ink))}
+.aviso ol{margin:8px 0 14px;padding-left:20px}
+.aviso li{margin:4px 0}
+.aviso button{width:100%;border:0;border-radius:14px;padding:12px;font:600 15px/1 Inter,system-ui,sans-serif;background:var(--cor);color:var(--cor-texto);cursor:pointer}
+
 
 /* Os dois terços, em partes iguais */
 main{
@@ -135,9 +147,17 @@ main{
     <h1>Terço</h1>
     <div class="sub" id="data">…</div>
   </div>
-  <button class="btn-instalar" id="instalar" hidden>Instalar</button>
+  <button class="btn-instalar" id="instalar" type="button" aria-label="Instalar o app" title="Instalar o app" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg><span>Instalar</span></button>
   <span class="chip" id="chip" title="Cor litúrgica do dia"><i></i><span id="nomeCor">…</span></span>
 </header>
+
+<div class="aviso" id="aviso" hidden role="dialog" aria-modal="true" aria-labelledby="avisoTit">
+  <div class="caixa">
+    <h3 id="avisoTit">Instalar o Terço</h3>
+    <div id="avisoTxt"></div>
+    <button type="button" id="avisoOk">Entendi</button>
+  </div>
+</div>
 
 <main>
   <section class="terco" id="mariano" aria-label="Terço mariano"></section>
@@ -422,10 +442,29 @@ fetch("https://adrianobarrosc.github.io/Homilia/data/dias/"+iso(hoje)+".json",{c
 setInterval(()=>{ const a=new Date(); a.setHours(12,0,0,0); if(iso(a)!==iso(hoje)) location.reload(); }, 60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ const a=new Date(); a.setHours(12,0,0,0); if(iso(a)!==iso(hoje)) location.reload(); }});
 
-// Instalação como app
+// Instalação como app: botão sempre à vista enquanto a página não estiver instalada
+const btnInst=document.getElementById("instalar"), aviso=document.getElementById("aviso");
+const instalado=()=>matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
 let pedido=null;
-addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); pedido=e; document.getElementById("instalar").hidden=false; });
-document.getElementById("instalar").onclick=async()=>{ if(!pedido) return; pedido.prompt(); await pedido.userChoice; pedido=null; document.getElementById("instalar").hidden=true; };
+if(!instalado()) btnInst.hidden=false;
+addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); pedido=e; if(!instalado()) btnInst.hidden=false; });
+addEventListener("appinstalled",()=>{ btnInst.hidden=true; pedido=null; });
+function instrucoes(){
+  const ua=navigator.userAgent, ios=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const safariMac=/Macintosh/.test(ua)&&/Safari/.test(ua)&&!/Chrome|Edg|Firefox/.test(ua)&&!ios;
+  let h;
+  if(ios) h=`No iPhone ou iPad, pelo <b>Safari</b>:<ol><li>Toque no botão <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>.</li></ol>`;
+  else if(safariMac) h=`No Safari do Mac:<ol><li>Abra o menu <b>Arquivo</b> (ou o botão Compartilhar).</li><li>Escolha <b>Adicionar ao Dock</b>.</li></ol>`;
+  else if(/Android/.test(ua)) h=`No Android:<ol><li>Toque no menu <b>⋮</b> do navegador.</li><li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li></ol>`;
+  else h=`No computador (Chrome ou Edge):<ol><li>Clique no ícone de instalar na barra de endereço, ou abra o menu <b>⋮</b>.</li><li>Escolha <b>Instalar Terço</b> (no Edge: <b>Aplicativos › Instalar este site como aplicativo</b>).</li></ol>`;
+  document.getElementById("avisoTxt").innerHTML=h; aviso.hidden=false;
+}
+btnInst.onclick=async()=>{
+  if(pedido){ pedido.prompt(); const r=await pedido.userChoice; pedido=null; if(r.outcome==="accepted") btnInst.hidden=true; }
+  else instrucoes();
+};
+document.getElementById("avisoOk").onclick=()=>aviso.hidden=true;
+aviso.addEventListener("click",e=>{ if(e.target===aviso) aviso.hidden=true; });
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>

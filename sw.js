@@ -1,5 +1,5 @@
 // Rede primeiro; cópia em cache para rezar sem internet.
-const CACHE = "terco-v1";
+const CACHE = "terco-v2";
 const BASE = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
